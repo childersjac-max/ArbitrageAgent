@@ -18,6 +18,7 @@ import aiohttp
 import duckdb
 import pandas as pd
 from loguru import logger
+from google.colab import userdata # Import userdata to access Colab secrets
 
 
 OPTICODDS_BASE_URL = "https://api.opticodds.com/api/v3"
@@ -50,10 +51,11 @@ class SeniorDataEngineerAgent:
         max_concurrent_requests: int = 5,
     ):
         self.con = duckdb.connect(db_path)
-        self.api_key = api_key or os.getenv("OPTICODDS_API_KEY")
+        # Modified to use google.colab.userdata.get for secrets
+        self.api_key = api_key or userdata.get("OPTICODDS_API_KEY")
         if not self.api_key:
             raise RuntimeError(
-                "No OpticOdds API key. Pass api_key= or set OPTICODDS_API_KEY env var."
+                "No OpticOdds API key. Pass api_key= or set OPTICODDS_API_KEY env var or Colab secret."
             )
 
         self.target_books = [
