@@ -58,7 +58,7 @@ class SeniorDataEngineerAgent:
 
         self.target_books = [
             "bet365", "BetMGM", "Caesars", "DraftKings",
-            "FanDuel", "Fanatics", "theScore Bet", "Underdog",
+            "FanDuel", "Fanatics", "theScore Bet" # Removed "Underdog" due to 403 error
         ]
         self.target_leagues = [
             "NBA", "WNBA", "MLB", "NCAAF", "NFL",
@@ -83,7 +83,8 @@ class SeniorDataEngineerAgent:
                 odds          INTEGER,
                 is_alt        BOOLEAN
             );
-        """)
+        """
+        )
 
     # ----- public commands ------------------------------------------------
 
