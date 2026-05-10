@@ -121,6 +121,96 @@ class SeniorDataEngineerAgent:
             "SELECT * FROM warehouse ORDER BY scrape_time DESC"
         ).df()
 
+    def find_arbitrage(self, min_profit_margin: float = 0.005) -> pd.DataFrame:
+        """
+        Identifies arbitrage opportunities in the warehouse for 2-way moneyline markets.
+        Returns a DataFrame of potential arbitrage opportunities.
+        """
+        logger.info("COMMAND RECEIVED: Finding arbitrage opportunities...")
+
+        # For simplicity, focusing on 'Main' market where line is NULL (often Moneyline)
+        query = """
+            SELECT
+                scrape_time,
+                sportsbook,
+                league,
+                event_id,
+                selection,
+                odds
+            FROM warehouse
+            WHERE market_group = 'Main' AND line IS NULL
+            ORDER BY scrape_time DESC;
+        """
+        all_odds = self.con.execute(query).df()
+
+        if all_odds.empty:
+            logger.info("No main moneyline odds found for arbitrage analysis.")
+            return pd.DataFrame()
+
+        arbitrage_opportunities = []
+
+        # Group by event and league
+        for (league, event_id), group in all_odds.groupby(['league', 'event_id']):
+            # Identify unique selections for the event
+            selections = group['selection'].unique()
+
+            # We're looking for 2-way markets (e.g., Team A vs Team B)
+            if len(selections) != 2:
+                continue # Skip non-2-way markets for this simple example
+
+            # Find the best (highest) odds for each selection across all sportsbooks
+            best_odds = {}
+            for selection in selections:
+                # Get the maximum odds for this selection from the group
+                max_odds_for_selection = group[group['selection'] == selection]['odds'].max()
+                if pd.notna(max_odds_for_selection):
+                    best_odds[selection] = int(max_odds_for_selection)
+                else:
+                    best_odds[selection] = None
+
+            # Proceed only if we have valid best odds for both selections
+            if all(odds is not None for odds in best_odds.values()):
+                implied_probabilities_sum = 0
+                arbitrage_details = []
+
+                for selection, odds in best_odds.items():
+                    # Convert American odds to implied probability
+                    if odds > 0:
+                        implied_prob = 100 / (odds + 100)
+                    else: # odds < 0
+                        implied_prob = abs(odds) / (abs(odds) + 100)
+                    implied_probabilities_sum += implied_prob
+                    
+                    # Find sportsbook(s) offering this best odd
+                    # Take the first one if multiple books offer the same best odds
+                    best_book_for_selection = group[(group['selection'] == selection) & (group['odds'] == odds)]['sportsbook'].iloc[0]
+                    arbitrage_details.append({
+                        'selection': selection,
+                        'odds': odds,
+                        'sportsbook': best_book_for_selection
+                    })
+
+                # Check for arbitrage opportunity: sum of implied probabilities < 1
+                # Adding a small margin to ensure actual profit after bet placement
+                if implied_probabilities_sum < (1 - min_profit_margin):
+                    profit_margin = (1 - implied_probabilities_sum) * 100
+                    opportunity = {
+                        'league': league,
+                        'event_id': event_id,
+                        'profit_margin_percent': round(profit_margin, 4)
+                    }
+                    for detail in arbitrage_details:
+                        opportunity[f'selection_{detail["selection"]}_odds'] = detail['odds']
+                        opportunity[f'selection_{detail["selection"]}_sportsbook'] = detail['sportsbook']
+                    arbitrage_opportunities.append(opportunity)
+
+        if arbitrage_opportunities:
+            logger.success(f"ARBITRAGE DETECTION COMPLETE: Found {len(arbitrage_opportunities)} opportunities.")
+        else:
+            logger.info("ARBITRAGE DETECTION COMPLETE: No opportunities found.")
+
+        return pd.DataFrame(arbitrage_opportunities)
+
     # ----- private: API plumbing ------------------------------------------
 
     async def _run_provider_query(self, session: aiohttp.ClientSession, league: str):
