@@ -30,6 +30,8 @@ Eventually identifies arbitrage opportunities across sportsbooks and leagues.
 ## Notes
 - Sportsbook list is capped at 5 per OpticOdds request; the agent batches automatically.
 - League names in `target_leagues` go through `LEAGUE_ID_MAP` to translate to OpticOdds IDs.
-  If a league has no mapping it is skipped with a warning. Add new ones to the dict.
+  If a league has no mapping it is skipped with a warning.
+  Add new ones to the dict if they exist in OpticOdds `/leagues`.
+- Removed 'Underdog' from `target_books` due to API key permission issues (403 Forbidden).
 - Verify `NCAAMbase` mapping against the live `/leagues?sport=baseball` response --
   OpticOdds may use a different ID than `ncaa_baseball`.
